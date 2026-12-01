@@ -1,0 +1,23 @@
+[project]
+name = "fpga-core-resources"
+version = "0.1.0"
+description = "Estimate FPGA resource usage for HLS-based hardware architectures"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+# Look one directory up so Python can find 'fpga_core_resources' as a module
+pythonpath = [".."]
+
+# Look for tests in the local 'tests' directory
+testpaths = [
+    "tests",
+]
+
+addopts = "-v -ra"
