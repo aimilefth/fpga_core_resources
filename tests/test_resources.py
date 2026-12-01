@@ -1,6 +1,7 @@
 import pytest
 
-from ..resources.resources import Architecture, Resources
+import fpga_core_resources
+from fpga_core_resources import Architecture, Resources
 
 
 class TestResources:
@@ -41,9 +42,36 @@ class TestResources:
             # Python raises TypeError when op returns NotImplemented and no reverse op exists
             _ = r1 * 1.5  # type: ignore
 
+        # Invalid: Boolean multiplier (bool is a subclass of int)
+        with pytest.raises(TypeError):
+            _ = r1 * True
+        with pytest.raises(TypeError):
+            _ = True * r1
+
     def test_subtraction_floor(self):
         """Ensure subtraction checks for negative results."""
         r1 = Resources(Architecture.ultrascale, 10, 0, 0, 0, 0)
         r2 = Resources(Architecture.ultrascale, 15, 0, 0, 0, 0)
         with pytest.raises(ValueError):
             _ = r1 - r2
+
+    def test_architecture_mismatch_and_sum(self):
+        us = Resources(Architecture.ultrascale, 1, 2, 3, 4, 5)
+        vs = Resources(Architecture.versal, 1, 2, 3, 4, 5)
+
+        with pytest.raises(ValueError, match="Architecture mismatch"):
+            _ = us + vs
+
+        with pytest.raises(ValueError, match="Architecture mismatch"):
+            _ = us - vs
+
+        total = sum([us, us])
+        assert total == us * 2
+
+        with pytest.raises(TypeError):
+            _ = False + us
+
+    def test_top_level_exports(self):
+        assert isinstance(fpga_core_resources.__version__, str)
+        for name in fpga_core_resources.__all__:
+            assert hasattr(fpga_core_resources, name)

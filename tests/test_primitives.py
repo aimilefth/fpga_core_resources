@@ -1,9 +1,16 @@
 import pytest
 
-from ..primitive.arithmetic import MACFixed
-from ..primitive.fifo import FIFOBram, FIFOUram
-from ..primitive.memory import RAMBram, RAMUram
-from ..resources.resources import Architecture
+from fpga_core_resources import (
+    Architecture,
+    FIFOBram,
+    FIFOUram,
+    MACFixed,
+    MACFloat32,
+    PIPOBram,
+    PIPOUram,
+    RAMBram,
+    RAMUram,
+)
 
 
 class TestMACFixed:
@@ -47,6 +54,37 @@ class TestMACFixed:
     def test_validation(self):
         with pytest.raises(ValueError, match="a_bits"):
             MACFixed(Architecture.ultrascale, a_bits=0, b_bits=16)
+
+    @pytest.mark.parametrize("a, b", [(16, 16), (27, 24), (24, 27)])
+    def test_versal_dsp_table_logic(self, a, b):
+        mac = MACFixed(Architecture.versal, a_bits=a, b_bits=b)
+        assert mac.resources.DSP == 1
+        assert mac.architecture == Architecture.versal
+
+    @pytest.mark.parametrize("a, b", [(28, 24), (27, 25)])
+    def test_versal_too_large_error(self, a, b):
+        with pytest.raises(ValueError, match="Cannot map MACFixed operands"):
+            MACFixed(Architecture.versal, a_bits=a, b_bits=b)
+
+
+class TestMACFloat32:
+    def test_versal_resources_and_properties(self):
+        mac = MACFloat32(Architecture.versal)
+        assert mac.resources.FF == 1
+        assert mac.resources.LUT == 2
+        assert mac.resources.BRAM == 0
+        assert mac.resources.URAM == 0
+        assert mac.resources.DSP == 1
+        assert mac.properties["MAC_II"] == 1
+
+    def test_ultrascale_resources_and_properties(self):
+        mac = MACFloat32(Architecture.ultrascale)
+        assert mac.resources.FF == 313
+        assert mac.resources.LUT == 561
+        assert mac.resources.BRAM == 0
+        assert mac.resources.URAM == 0
+        assert mac.resources.DSP == 3
+        assert mac.properties["MAC_II"] == 3
 
 
 class TestFIFOBRAM:
@@ -599,3 +637,83 @@ class TestRAMUram:
 
         with pytest.raises(ValueError, match="ports"):
             RAMUram(Architecture.ultrascale, bitwidth=72, depth=100, ports=2)
+
+
+class TestPIPOBram:
+    def test_power_of_two_no_padding(self):
+        pipo = PIPOBram(Architecture.ultrascale, bitwidth=36, depth=512)
+        assert pipo.resources.BRAM == 1
+        assert pipo.properties["pipo"] is True
+        assert pipo.properties["hardware_size"] == 36 * 512
+
+        alloc = pipo.properties["pipo_resource_allocation"]
+        assert alloc["requested_BRAM"] == 1
+        assert alloc["allocated_BRAM"] == 1
+        assert alloc["padding_BRAM"] == 0
+        assert alloc["padding_size_bits"] == 0
+        assert alloc["resource_utilization"] == 1.0
+
+    def test_rounds_up_to_power_of_two(self):
+        # Versal 100-bit x 512 splits into 72x512 (2 BRAM) + 36x512 (1 BRAM) = 3 base BRAMs.
+        # PIPO rounds 3 -> 4 BRAMs (+1 BRAM18 padding = 18 * 1024 bits).
+        pipo = PIPOBram(Architecture.versal, bitwidth=100, depth=512, ports=1)
+        assert pipo.resources.BRAM == 4
+
+        expected_hw_size = (72 * 512 + 36 * 512) + 18 * 1024
+        assert pipo.properties["hardware_size"] == expected_hw_size
+        assert pipo.properties["efficiency"]["size_utilization"] == pytest.approx(
+            (100 * 512) / expected_hw_size
+        )
+
+        alloc = pipo.properties["pipo_resource_allocation"]
+        assert alloc["requested_BRAM"] == 3
+        assert alloc["allocated_BRAM"] == 4
+        assert alloc["padding_BRAM"] == 1
+        assert alloc["padding_size_bits"] == 18 * 1024
+        assert alloc["resource_utilization"] == 0.75
+
+    def test_depth_stacking_rounds_five_to_eight(self):
+        pipo = PIPOBram(Architecture.ultrascale, bitwidth=36, depth=2500)
+        assert pipo.resources.BRAM == 8
+        assert pipo.properties["pipo_resource_allocation"]["requested_BRAM"] == 5
+        assert pipo.properties["pipo_resource_allocation"]["padding_BRAM"] == 3
+
+
+class TestPIPOUram:
+    def test_power_of_two_no_padding(self):
+        pipo = PIPOUram(Architecture.ultrascale, bitwidth=72, depth=4096)
+        assert pipo.resources.URAM == 1
+        assert pipo.properties["pipo"] is True
+        assert pipo.properties["hardware_size"] == 72 * 4096
+
+        alloc = pipo.properties["pipo_resource_allocation"]
+        assert alloc["requested_URAM"] == 1
+        assert alloc["allocated_URAM"] == 1
+        assert alloc["padding_URAM"] == 0
+        assert alloc["padding_size_bits"] == 0
+        assert alloc["resource_utilization"] == 1.0
+
+    def test_depth_stacking_rounds_three_to_four(self):
+        # UltraScale 72-bit x 10000 needs ceil(10000 / 4096) = 3 URAMs -> PIPO rounds to 4.
+        pipo = PIPOUram(Architecture.ultrascale, bitwidth=72, depth=10000)
+        assert pipo.resources.URAM == 4
+
+        expected_hw_size = (72 * 12288) + 288 * 1024
+        assert pipo.properties["hardware_size"] == expected_hw_size
+        assert pipo.properties["efficiency"]["size_utilization"] == pytest.approx(
+            (72 * 10000) / expected_hw_size
+        )
+
+        alloc = pipo.properties["pipo_resource_allocation"]
+        assert alloc["requested_URAM"] == 3
+        assert alloc["allocated_URAM"] == 4
+        assert alloc["padding_URAM"] == 1
+        assert alloc["padding_size_bits"] == 288 * 1024
+        assert alloc["resource_utilization"] == 0.75
+
+    def test_versal_wide_split_rounds_three_to_four(self):
+        # Versal 160-bit x 4096 splits into 72 + 72 + 18 = 3 base URAMs -> PIPO rounds to 4.
+        pipo = PIPOUram(Architecture.versal, bitwidth=160, depth=4096)
+        assert pipo.resources.URAM == 4
+        assert pipo.properties["pipo_resource_allocation"]["requested_URAM"] == 3
+        assert pipo.properties["pipo_resource_allocation"]["padding_URAM"] == 1

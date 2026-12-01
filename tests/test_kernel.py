@@ -1,8 +1,13 @@
 import pytest
 
-from ..kernel.kernel import Kernel, KernelUse, PrimitiveUse
-from ..primitive.primitive import Primitive
-from ..resources.resources import Architecture, Resources
+from fpga_core_resources import (
+    Architecture,
+    Kernel,
+    KernelUse,
+    Primitive,
+    PrimitiveUse,
+    Resources,
+)
 
 # --- Mocks for Testing ---
 

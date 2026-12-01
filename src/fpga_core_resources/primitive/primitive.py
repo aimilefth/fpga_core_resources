@@ -43,7 +43,7 @@ class Primitive(ABC):
         self,
     ):
         raise NotImplementedError(
-            f"{self.__class__.__name__}._calculate_resources() must set self.resources"
+            f"{self.__class__.__name__}._calculate_resources() must set self._resources"
         )
 
     def _generate_base_properties(
@@ -61,4 +61,6 @@ class Primitive(ABC):
     def _generate_subclass_properties(
         self,
     ) -> None:
-        raise NotImplementedError("generate_extra_properties is not calculated")
+        raise NotImplementedError(
+            f"{self.__class__.__name__}._generate_subclass_properties() is not implemented"
+        )

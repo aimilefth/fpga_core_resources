@@ -1,23 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
 [project]
 name = "fpga-core-resources"
 version = "0.1.0"
 description = "Estimate FPGA resource usage for HLS-based hardware architectures"
 readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "aimilefth" }]
 requires-python = ">=3.10"
+keywords = [
+    "fpga",
+    "hls",
+    "resource-estimation",
+    "xilinx",
+    "amd",
+    "ultrascale",
+    "versal",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+    "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/aimilefth/fpga_core_resources"
+Repository = "https://github.com/aimilefth/fpga_core_resources"
+Issues = "https://github.com/aimilefth/fpga_core_resources/issues"
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
+    "ruff>=0.9.0",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fpga_core_resources"]
 
 [tool.pytest.ini_options]
-# Look one directory up so Python can find 'fpga_core_resources' as a module
-pythonpath = [".."]
-
-# Look for tests in the local 'tests' directory
-testpaths = [
-    "tests",
-]
-
+testpaths = ["tests"]
 addopts = "-v -ra"
+
+[tool.ruff]
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]

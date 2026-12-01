@@ -45,8 +45,9 @@ class KernelUse:
 class Kernel(ABC):
     """
     A kernel aggregates many primitive instances + optional subkernels + kernel-specific overhead.
-    Subclasses should populate `self.primitives`, `self.subkernels`, and
-    `self.kernel_specific_resources`, then call `self.calculate_resources()`.
+    Subclasses should populate `self._primitives`, `self._subkernels`, and
+    `self._kernel_specific_resources` via the abstract hook methods before
+    `super().__init__(architecture)` runs `self._calculate_resources()`.
     """
 
     def __init__(self, architecture: Architecture):
@@ -99,11 +100,11 @@ class Kernel(ABC):
     @abstractmethod
     def _calculate_kernel_specific_resources(self) -> None:
         """
-        Subclasses should set self.kernel_specific_resources to a Resources(...)
+        Subclasses should set self._kernel_specific_resources to a Resources(...)
         describing extra resources that are not part of the primitives.
         """
         raise NotImplementedError(
-            f"{self.__class__.__name__}._calculate_kernel_specific_resources() must set self.kernel_specific_resources"
+            f"{self.__class__.__name__}._calculate_kernel_specific_resources() must set self._kernel_specific_resources"
         )
 
     def _calculate_resources(self) -> None:

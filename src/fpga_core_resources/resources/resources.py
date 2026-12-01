@@ -51,7 +51,7 @@ class Resources:
 
     def __radd__(self, other):
         # lets sum([Resources, Resources, ...]) work since sum starts with 0
-        if other == 0:
+        if other == 0 and not isinstance(other, bool):
             return self
         if isinstance(other, Resources):
             other._check_arch(self)
@@ -72,7 +72,7 @@ class Resources:
         )
 
     def __mul__(self, factor: int) -> "Resources":
-        if not isinstance(factor, int):
+        if isinstance(factor, bool) or not isinstance(factor, int):
             return NotImplemented
         if factor < 0:
             raise ValueError("Cannot multiply resources by a negative factor")
